@@ -1,0 +1,20 @@
+{
+  "nextId": 4,
+  "todos": [
+    {
+      "id": 1,
+      "text": "buy milk",
+      "done": true
+    },
+    {
+      "id": 2,
+      "text": "buy milk",
+      "done": false
+    },
+    {
+      "id": 3,
+      "text": "write tests",
+      "done": false
+    }
+  ]
+}
