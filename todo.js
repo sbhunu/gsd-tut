@@ -24,10 +24,16 @@ function saveStore(store) {
   fs.renameSync(TODOS_TMP, TODOS_PATH);
 }
 
-function cmdAdd([text]) {
+function cmdAdd(subArgs) {
+  const text = subArgs[0];
+  if (!text || text.trim() === '') {
+    process.stderr.write('Error: todo text is required. Usage: todo add <text>\n');
+    process.exitCode = 1;
+    return;
+  }
   const store = loadStore();
   const id = store.nextId++;
-  store.todos.push({ id, text, done: false });
+  store.todos.push({ id, text: text.trim(), done: false });
   saveStore(store);
   process.stdout.write(`Added #${id}\n`);
 }
