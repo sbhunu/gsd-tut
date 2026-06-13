@@ -32,6 +32,28 @@ function cmdAdd([text]) {
   process.stdout.write(`Added #${id}\n`);
 }
 
+function cmdDone([idStr]) {
+  const id = parseInt(idStr, 10);
+  if (Number.isNaN(id)) return;
+  const store = loadStore();
+  const todo = store.todos.find(t => t.id === id);
+  if (todo) {
+    todo.done = true;
+    saveStore(store);
+  }
+}
+
+function cmdRemove([idStr]) {
+  const id = parseInt(idStr, 10);
+  if (Number.isNaN(id)) return;
+  const store = loadStore();
+  const idx = store.todos.findIndex(t => t.id === id);
+  if (idx !== -1) {
+    store.todos.splice(idx, 1);
+    saveStore(store);
+  }
+}
+
 function cmdList() {
   const store = loadStore();
   if (store.todos.length === 0) {
@@ -63,8 +85,10 @@ switch (subcommand) {
     cmdList();
     break;
   case 'done':
+    cmdDone(subArgs);
     break;
   case 'remove':
+    cmdRemove(subArgs);
     break;
   default:
     break;
