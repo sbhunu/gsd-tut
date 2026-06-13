@@ -1,40 +1,40 @@
 ---
 phase: 01-working-tool
-reviewed: 2026-06-13T00:00:00Z
+reviewed: 2026-06-13T12:00:00Z
 depth: standard
 files_reviewed: 3
 files_reviewed_list:
+  - todo.js
   - package.json
   - test/todo.test.js
-  - todo.js
 findings:
-  critical: 3
+  critical: 4
   warning: 5
-  info: 4
+  info: 3
   total: 12
 status: issues_found
 ---
 
 # Phase 01: Code Review Report
 
-**Reviewed:** 2026-06-13
+**Reviewed:** 2026-06-13T12:00:00Z
 **Depth:** standard
 **Files Reviewed:** 3
 **Status:** issues_found
 
 ## Summary
 
-The implementation covers the core happy-path flows (add, list, done, remove) and includes a solid test suite. However, several input-validation gaps cause silent failures or data corruption rather than user-facing errors. Error handling for filesystem failures is entirely absent in the write path. The `package.json` is missing an `engines` field, which can produce cryptic crashes on older Node versions. The temp-file write strategy is a good idea but leaves orphaned files on crash.
+The implementation covers all four core commands (add, list, done, remove) and includes a reasonable test suite exercising the happy paths. However, there are four critical defects: missing argument validation in `cmdAdd` silently persists `null` into storage; corrupt `todos.json` is silently discarded and overwritten, destroying data; `saveStore` has no error handling so any filesystem failure prints a raw stack trace; and `loadStore` does not validate the parsed JSON shape, so a structurally malformed but syntactically valid file causes TypeErrors at runtime. Additionally, several commands silently swallow user mistakes (no argument, unknown subcommand) and return exit code 0. The `package.json` is missing an `engines` field despite depending on a Node 18.3+ API.
 
 ---
 
 ## Critical Issues
 
-### CR-01: `todo add` with no argument silently writes `undefined`/`null` into storage
+### CR-01: `todo add` with no argument silently persists `null` text into storage
 
 **File:** `todo.js:27-32`
 
-**Issue:** `cmdAdd` destructures `subArgs` as `[text]`. When the user runs `todo add` with no argument, `text` is `undefined`. `store.todos.push({ id, text, done: false })` stores `text: undefined`, and `JSON.stringify` serializes that as `null` (object values that are `undefined` are coerced to `null`). The item is saved with id `#N` and text `null`, and `Added #N` is still printed. The user has no indication anything went wrong; data is silently corrupted.
+**Issue:** `cmdAdd` destructures `subArgs` as `[text]`. When the user runs `todo add` with no argument, `text` is `undefined`. `JSON.stringify` serializes `undefined` object values as `null`, so the store is saved with `{ id: N, text: null, done: false }`. `Added #N` is still printed to stdout. The user has no indication anything went wrong, and the store now contains corrupt data. The `nextId` counter also advances, permanently consuming an ID slot.
 
 **Fix:**
 ```js
@@ -55,11 +55,46 @@ function cmdAdd(subArgs) {
 
 ---
 
-### CR-02: `saveStore` has no error handling — filesystem errors produce an unhandled crash with raw stack trace
+### CR-02: Corrupt `todos.json` is silently discarded — next write permanently destroys the file
+
+**File:** `todo.js:15-19`
+
+**Issue:** When `todos.json` exists but is not valid JSON, the `catch` block silently returns `{ nextId: 1, todos: [] }` and swallows the parse error. Any subsequent write command (e.g., `todo add`) then calls `saveStore`, overwriting the file with an empty store. The original data is permanently destroyed with no user warning. Additionally, `nextId` resets to 1, so new items may receive IDs that previously existed, breaking any external references.
+
+**Fix:** Treat a corrupt file as a fatal error and refuse to proceed rather than silently clobbering it:
+```js
+function loadStore() {
+  if (!fs.existsSync(TODOS_PATH)) {
+    return { nextId: 1, todos: [] };
+  }
+  let raw;
+  try {
+    raw = fs.readFileSync(TODOS_PATH, 'utf8');
+  } catch (err) {
+    process.stderr.write(`Error: could not read todos.json: ${err.message}\n`);
+    process.exitCode = 1;
+    process.exit();
+  }
+  try {
+    return JSON.parse(raw);
+  } catch (err) {
+    process.stderr.write(
+      `Error: todos.json is corrupt and could not be parsed: ${err.message}\n` +
+      `Refusing to overwrite. Fix or delete the file manually.\n`
+    );
+    process.exitCode = 1;
+    process.exit();
+  }
+}
+```
+
+---
+
+### CR-03: `saveStore` has no error handling — filesystem failures expose raw stack trace to user
 
 **File:** `todo.js:22-25`
 
-**Issue:** `fs.writeFileSync` and `fs.renameSync` both throw on failure (disk full, read-only filesystem, permission denied). There is no try/catch around them. The user will see a raw Node.js stack trace instead of a clean error message. Per the project's CLAUDE.md conventions, errors should go to stderr with a useful message and `process.exitCode = 1`.
+**Issue:** Both `fs.writeFileSync` and `fs.renameSync` can throw (disk full, permission denied, read-only filesystem). Neither is wrapped in a try/catch. When either throws, Node prints an unhandled exception stack trace to stderr and exits with code 1. This is a poor user experience and contradicts the CLAUDE.md convention of writing a clean error to stderr. Additionally, if `writeFileSync` succeeds but `renameSync` throws, the `.tmp` file is left permanently on disk containing the intended new state, while the actual `todos.json` retains the old state — leaving the two out of sync with no indication.
 
 **Fix:**
 ```js
@@ -76,28 +111,31 @@ function saveStore(store) {
 
 ---
 
-### CR-03: Silent data-loss on corrupt `todos.json` — no user warning, and `nextId` resets to 1
+### CR-04: Parsed JSON shape is never validated — structurally malformed but valid JSON causes TypeError crash
 
-**File:** `todo.js:15-19`
+**File:** `todo.js:11-20`, with effects at lines 30, 39, 51, 59, 63, 67-69`
 
-**Issue:** When `todos.json` exists but fails to parse (malformed JSON), `loadStore` silently returns `{ nextId: 1, todos: [] }`. The user sees no error. On the next write (e.g., `todo add`), `saveStore` overwrites the corrupt file with a fresh empty store, permanently destroying whatever data was in it. Additionally, `nextId` resets to 1, so new items may receive IDs that previously existed — breaking any external references to old IDs.
+**Issue:** `loadStore` returns whatever `JSON.parse` produces. If `todos.json` contains valid JSON but the wrong shape — for example, a plain array `[]`, or an object missing the `todos` key such as `{}`, or a non-array `todos` field such as `{ "todos": null, "nextId": 5 }` — then callers that access `store.todos.push(...)`, `store.todos.find(...)`, `store.todos.filter(...)`, or `store.todos.length` will throw a `TypeError: Cannot read properties of undefined (reading 'length')` (or similar). This produces an unhandled exception and a raw stack trace with no useful error message. This is plausible: the file could be hand-edited, partially written, or created by an incompatible version.
 
-**Fix:**
+**Fix:** Validate the shape after parsing:
 ```js
 function loadStore() {
-  if (!fs.existsSync(TODOS_PATH)) {
-    return { nextId: 1, todos: [] };
-  }
-  try {
-    return JSON.parse(fs.readFileSync(TODOS_PATH, 'utf8'));
-  } catch (err) {
+  // ... read and parse as in CR-02 fix ...
+  const store = JSON.parse(raw);
+  if (
+    typeof store !== 'object' ||
+    store === null ||
+    !Array.isArray(store.todos) ||
+    typeof store.nextId !== 'number'
+  ) {
     process.stderr.write(
-      `Error: todos.json is corrupt and could not be read: ${err.message}\n` +
-      `Refusing to overwrite. Fix or delete the file manually.\n`
+      'Error: todos.json has an unexpected format. ' +
+      'Fix or delete the file manually.\n'
     );
     process.exitCode = 1;
-    process.exit();  // stop before any write path runs
+    process.exit();
   }
+  return store;
 }
 ```
 
@@ -105,31 +143,11 @@ function loadStore() {
 
 ## Warnings
 
-### WR-01: Unknown subcommand produces no output and no non-zero exit code
-
-**File:** `todo.js:93-95`
-
-**Issue:** The `default:` case of the switch is a silent no-op. If the user types `todo lst` (typo), `todo help`, or any other unrecognized command, the process exits with code 0 and no output. This makes the CLI appear to accept the command while doing nothing, which is confusing and can mask scripting errors.
-
-**Fix:**
-```js
-default:
-  if (subcommand !== undefined) {
-    process.stderr.write(`Unknown command: ${subcommand}\nUsage: todo <add|list|done|remove>\n`);
-    process.exitCode = 1;
-  } else {
-    process.stdout.write('Usage: todo <add|list|done|remove>\n');
-  }
-  break;
-```
-
----
-
-### WR-02: `cmdDone` and `cmdRemove` silently no-op when called without an id argument
+### WR-01: `cmdDone` and `cmdRemove` silently no-op when called without an id argument
 
 **File:** `todo.js:36-37`, `todo.js:47-48`
 
-**Issue:** When `todo done` or `todo remove` is invoked with no argument, `idStr` is `undefined`, `parseInt(undefined, 10)` is `NaN`, and the function returns silently with exit code 0. The user gets no feedback that the command was misused.
+**Issue:** When `todo done` or `todo remove` is invoked with no argument, `idStr` is `undefined`. `parseInt(undefined, 10)` returns `NaN`, which passes the `Number.isNaN` guard and causes an immediate silent return with exit code 0. The user receives no feedback that the command was misused. The same code path is also hit when a non-numeric string is provided (e.g., `todo done abc`), making both error cases indistinguishable.
 
 **Fix:**
 ```js
@@ -146,23 +164,44 @@ function cmdDone(subArgs) {
     process.exitCode = 1;
     return;
   }
-  // ... rest of function
+  // ... rest unchanged
 }
 ```
 Apply the same pattern to `cmdRemove`.
 
 ---
 
-### WR-03: Orphaned `.tmp` file left on disk when `renameSync` crashes
+### WR-02: Unknown subcommand produces no output and exits with code 0
+
+**File:** `todo.js:93-95`
+
+**Issue:** The `default:` case of the switch statement is a silent no-op. A user who types `todo lst` (typo), `todo help`, or any other unrecognized subcommand gets no output, no error, and exit code 0. This makes the CLI appear to have accepted the command while doing nothing, which masks scripting errors and is confusing in interactive use. The same behavior occurs when no subcommand is provided at all (bare `todo`), though showing usage in that case may be intentional.
+
+**Fix:**
+```js
+default:
+  if (subcommand !== undefined) {
+    process.stderr.write(
+      `Unknown command: "${subcommand}"\nUsage: todo <add|list|done|remove>\n`
+    );
+    process.exitCode = 1;
+  } else {
+    process.stdout.write('Usage: todo <add|list|done|remove>\n');
+  }
+  break;
+```
+
+---
+
+### WR-03: Orphaned `.tmp` file left on disk when process is killed between write and rename
 
 **File:** `todo.js:23-24`
 
-**Issue:** `writeFileSync` creates `todos.json.tmp`. If the process crashes or is killed between that write and the `renameSync`, the `.tmp` file remains on disk indefinitely. The next `loadStore` call reads `todos.json` (unaffected), so data is not lost, but the stale `.tmp` accumulates and could cause confusion.
+**Issue:** `saveStore` writes to `todos.json.tmp` then renames it. If the process is killed (SIGKILL, power loss, out-of-memory) after `writeFileSync` completes but before `renameSync` completes, `todos.json.tmp` is left on disk permanently. Because `loadStore` reads only `TODOS_PATH`, it will not see the partially committed data, so `todos.json` remains intact — no data loss. However, the stale `.tmp` accumulates across multiple such events and may cause confusion. On some filesystems `rename` is not atomic, so in theory the `.tmp` could be observed mid-rename.
 
-**Fix:** In the CR-02 fix's catch block (or in a cleanup pass on startup), delete the `.tmp` file if it exists:
+**Fix:** Clean up stale `.tmp` on startup inside `loadStore`:
 ```js
 function loadStore() {
-  // Clean up any leftover tmp file from a previous crash
   if (fs.existsSync(TODOS_TMP)) {
     try { fs.unlinkSync(TODOS_TMP); } catch (_) {}
   }
@@ -172,15 +211,15 @@ function loadStore() {
 
 ---
 
-### WR-04: `package.json` missing `engines` field — Node 16 users get a cryptic crash
+### WR-04: `package.json` missing `engines` field — users on Node <18.3 get a cryptic crash
 
 **File:** `package.json`
 
-**Issue:** `util.parseArgs` was introduced in Node 18.3 (stable in Node 20). There is no `"engines"` field in `package.json`. A user on Node 16 will get:
+**Issue:** `util.parseArgs` was added in Node 18.3 (stable in Node 20). The `package.json` does not declare an `engines` constraint. A user on Node 16 or Node 18.0-18.2 will see:
 ```
 TypeError: The "util.parseArgs" is not exported by the "node:util" module
 ```
-rather than a clear version requirement message. CLAUDE.md acknowledges this dependency but the package does not enforce it.
+rather than a clear version requirement message. CLAUDE.md acknowledges this minimum version requirement but it is not enforced in the package metadata.
 
 **Fix:**
 ```json
@@ -191,13 +230,13 @@ rather than a clear version requirement message. CLAUDE.md acknowledges this dep
 
 ---
 
-### WR-05: `node --test` auto-discovery is unreliable across Node 18 and Node 20
+### WR-05: `node --test` auto-discovery is unreliable across Node versions
 
 **File:** `package.json:8`
 
-**Issue:** `"test": "node --test"` relies on Node's built-in test runner auto-discovery. File glob patterns for auto-discovery differ between Node versions (Node 18 discovers `**/*.test.js` only in limited conditions; Node 21+ has broader discovery). On Node 18/19, `node --test` may discover zero test files and exit with code 0, giving a false-green signal.
+**Issue:** `"test": "node --test"` relies on the built-in test runner to discover test files automatically. File discovery patterns differ across Node versions: Node 18's auto-discovery is more restrictive than Node 20/21+. On some configurations `node --test` discovers zero test files and exits with code 0, giving a false-green CI signal. This is a particularly silent failure mode because the test output shows "0 passing" with no error.
 
-**Fix:** Pass the test file(s) explicitly:
+**Fix:** Pass the test file explicitly to remove all ambiguity:
 ```json
 "test": "node --test test/todo.test.js"
 ```
@@ -206,13 +245,13 @@ rather than a clear version requirement message. CLAUDE.md acknowledges this dep
 
 ## Info
 
-### IN-01: Temp-directory leak in tests — `mkdtempSync` directories are never removed
+### IN-01: Test temp directories are never cleaned up
 
-**File:** `test/todo.test.js:20`, `test/todo.test.js:26`, and all other test bodies
+**File:** `test/todo.test.js:20`, `26`, `33`, `42`, `51`, `59`, `67`, `73`, `84`, `93`, `103`, `110`, `122`
 
-**Issue:** Every test creates a temp directory via `fs.mkdtempSync` but none call `fs.rmSync` after completion. On a CI system running the suite repeatedly, this accumulates directories in the OS temp folder.
+**Issue:** Every test creates a temporary directory via `fs.mkdtempSync` but no test calls `fs.rmSync` on completion. In CI environments that run the suite repeatedly, this accumulates directories in the OS temp folder indefinitely.
 
-**Fix:** Use a cleanup helper in each test:
+**Fix:** Wrap each test body in a try/finally block:
 ```js
 test('add prints Added #1 to stdout', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'todo-'));
@@ -227,60 +266,48 @@ test('add prints Added #1 to stdout', () => {
 
 ---
 
-### IN-02: Test name uses `--` (ASCII double-hyphen) but output uses `—` (em dash)
+### IN-02: Test name uses ASCII `--` but CLI output uses em-dash `—`
 
 **File:** `test/todo.test.js:50`
 
-**Issue:** The test is named `'empty list with no file prints -- 0 items'` but the actual CLI outputs `'— 0 items\n'` (U+2014 EM DASH). The test assertion itself is correct (`'— 0 items\n'`), but the name is misleading and could cause confusion when reading test output.
+**Issue:** The test is named `'empty list with no file prints -- 0 items'` but the actual CLI outputs `'— 0 items\n'` (U+2014 EM DASH). The assertion itself is correct, but the misleading test name creates confusion when reading test output and searching for failures.
 
-**Fix:** Rename the test:
+**Fix:**
 ```js
 test('empty list with no file prints — 0 items', () => {
 ```
 
 ---
 
-### IN-03: No test coverage for missing-argument edge cases (the CR-01 / WR-02 bugs)
+### IN-03: No test coverage for missing-argument and unknown-subcommand error paths
 
 **File:** `test/todo.test.js`
 
-**Issue:** There are no tests for `todo add` with no argument, `todo done` with no argument, or `todo remove` with no argument. These are exactly the cases that expose the silent data-corruption and silent no-op bugs identified in CR-01 and WR-02.
+**Issue:** The test suite has no coverage for `todo add` with no argument (CR-01), `todo done` / `todo remove` with no argument (WR-01), or unknown subcommands (WR-02). These are exactly the cases where silent failures or data corruption occur. After fixing those bugs, tests should be added to lock in the correct behavior.
 
-**Fix:** Add tests after fixing CR-01 and WR-02:
+**Fix:** Add tests using `assert.throws` against `execFileSync` (which throws when the child exits non-zero) and checking `err.stderr` for expected messages:
 ```js
-test('add with no argument exits 1 and prints error', () => {
+test('add with no argument exits 1 and writes error to stderr', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'todo-'));
-  assert.throws(
-    () => execFileSync(process.execPath, [todoPath, 'add'], { cwd: tmp, encoding: 'utf8' }),
-    /Error: todo text is required/
-  );
+  try {
+    assert.throws(
+      () => execFileSync(process.execPath, [todoPath, 'add'], {
+        cwd: tmp, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe']
+      }),
+      (err) => {
+        assert.equal(err.status, 1);
+        assert.match(err.stderr, /todo text is required/);
+        return true;
+      }
+    );
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 });
 ```
 
 ---
 
-### IN-04: No test for unknown subcommand behavior
-
-**File:** `test/todo.test.js`
-
-**Issue:** No test verifies what happens when an unrecognized subcommand is provided (e.g., `todo typo`). After fixing WR-01, a test should assert that stderr contains the usage message and the exit code is 1.
-
-**Fix:** Add after WR-01 is resolved:
-```js
-test('unknown subcommand exits 1 and prints usage', () => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'todo-'));
-  assert.throws(
-    () => execFileSync(process.execPath, [todoPath, 'unknown'], { cwd: tmp, encoding: 'utf8' }),
-    (err) => {
-      assert.equal(err.status, 1);
-      return true;
-    }
-  );
-});
-```
-
----
-
-_Reviewed: 2026-06-13_
+_Reviewed: 2026-06-13T12:00:00Z_
 _Reviewer: Claude (gsd-code-reviewer)_
 _Depth: standard_
