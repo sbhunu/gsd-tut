@@ -153,5 +153,13 @@ switch (subcommand) {
     cmdRemove(subArgs);
     break;
   default:
+    if (subcommand !== undefined) {
+      process.stderr.write(
+        `Unknown command: "${subcommand}"\nUsage: todo <add|list|done|remove>\n`
+      );
+      process.exitCode = 1;
+    } else {
+      process.stdout.write('Usage: todo <add|list|done|remove>\n');
+    }
     break;
 }
