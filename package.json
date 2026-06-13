@@ -5,6 +5,7 @@
     "todo": "./todo.js"
   },
   "scripts": {
-    "test": "node --test"
-  }
+    "test": "node --test test/todo.test.js"
+  },
+  "engines": { "node": ">=18.3.0" }
 }
