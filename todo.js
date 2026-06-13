@@ -74,9 +74,19 @@ function cmdAdd(subArgs) {
   process.stdout.write(`Added #${id}\n`);
 }
 
-function cmdDone([idStr]) {
+function cmdDone(subArgs) {
+  const idStr = subArgs[0];
+  if (idStr === undefined) {
+    process.stderr.write('Error: id is required. Usage: todo done <id>\n');
+    process.exitCode = 1;
+    return;
+  }
   const id = parseInt(idStr, 10);
-  if (Number.isNaN(id)) return;
+  if (Number.isNaN(id)) {
+    process.stderr.write(`Error: invalid id "${idStr}". Must be a number.\n`);
+    process.exitCode = 1;
+    return;
+  }
   const store = loadStore();
   const todo = store.todos.find(t => t.id === id);
   if (todo) {
@@ -85,9 +95,19 @@ function cmdDone([idStr]) {
   }
 }
 
-function cmdRemove([idStr]) {
+function cmdRemove(subArgs) {
+  const idStr = subArgs[0];
+  if (idStr === undefined) {
+    process.stderr.write('Error: id is required. Usage: todo remove <id>\n');
+    process.exitCode = 1;
+    return;
+  }
   const id = parseInt(idStr, 10);
-  if (Number.isNaN(id)) return;
+  if (Number.isNaN(id)) {
+    process.stderr.write(`Error: invalid id "${idStr}". Must be a number.\n`);
+    process.exitCode = 1;
+    return;
+  }
   const store = loadStore();
   const idx = store.todos.findIndex(t => t.id === id);
   if (idx !== -1) {
