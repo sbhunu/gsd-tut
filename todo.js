@@ -51,8 +51,13 @@ function loadStore() {
 }
 
 function saveStore(store) {
-  fs.writeFileSync(TODOS_TMP, JSON.stringify(store, null, 2), 'utf8');
-  fs.renameSync(TODOS_TMP, TODOS_PATH);
+  try {
+    fs.writeFileSync(TODOS_TMP, JSON.stringify(store, null, 2), 'utf8');
+    fs.renameSync(TODOS_TMP, TODOS_PATH);
+  } catch (err) {
+    process.stderr.write(`Error: could not save todos: ${err.message}\n`);
+    process.exitCode = 1;
+  }
 }
 
 function cmdAdd(subArgs) {
