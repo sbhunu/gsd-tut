@@ -9,14 +9,45 @@ const TODOS_PATH = path.join(process.cwd(), 'todos.json');
 const TODOS_TMP = TODOS_PATH + '.tmp';
 
 function loadStore() {
+  if (fs.existsSync(TODOS_TMP)) {
+    try { fs.unlinkSync(TODOS_TMP); } catch (_) {}
+  }
   if (!fs.existsSync(TODOS_PATH)) {
     return { nextId: 1, todos: [] };
   }
+  let raw;
   try {
-    return JSON.parse(fs.readFileSync(TODOS_PATH, 'utf8'));
-  } catch (_) {
-    return { nextId: 1, todos: [] };
+    raw = fs.readFileSync(TODOS_PATH, 'utf8');
+  } catch (err) {
+    process.stderr.write(`Error: could not read todos.json: ${err.message}\n`);
+    process.exitCode = 1;
+    process.exit();
   }
+  let store;
+  try {
+    store = JSON.parse(raw);
+  } catch (err) {
+    process.stderr.write(
+      `Error: todos.json is corrupt and could not be parsed: ${err.message}\n` +
+      `Refusing to overwrite. Fix or delete the file manually.\n`
+    );
+    process.exitCode = 1;
+    process.exit();
+  }
+  if (
+    typeof store !== 'object' ||
+    store === null ||
+    !Array.isArray(store.todos) ||
+    typeof store.nextId !== 'number'
+  ) {
+    process.stderr.write(
+      'Error: todos.json has an unexpected format. ' +
+      'Fix or delete the file manually.\n'
+    );
+    process.exitCode = 1;
+    process.exit();
+  }
+  return store;
 }
 
 function saveStore(store) {
