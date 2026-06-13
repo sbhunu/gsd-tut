@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Phase 1 context gathered
-last_updated: "2026-06-13T11:26:14.457Z"
-last_activity: 2026-06-13 — Roadmap created
+stopped_at: Completed 01-01-PLAN.md
+last_updated: "2026-06-13T11:36:35Z"
+last_activity: 2026-06-13 -- Plan 01-01 completed (walking skeleton)
 progress:
   total_phases: 2
   completed_phases: 0
-  total_plans: 0
-  completed_plans: 0
-  percent: 0
+  total_plans: 2
+  completed_plans: 1
+  percent: 25
 ---
 
 # Project State
@@ -21,16 +21,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-06-13)
 
 **Core value:** A working `todo` command that persists tasks across sessions with no setup beyond running the script.
-**Current focus:** Phase 1 — Working Tool
+**Current focus:** Phase 01 — working-tool (Plan 2 of 2 remaining)
 
 ## Current Position
 
-Phase: 1 of 2 (Working Tool)
-Plan: 0 of TBD in current phase
-Status: Ready to execute
-Last activity: 2026-06-13 — Roadmap created
+Phase: 01 (working-tool) — EXECUTING
+Plan: 2 of 2
+Status: Plan 01-01 complete; ready for Plan 01-02
+Last activity: 2026-06-13 -- Plan 01-01 completed (walking skeleton)
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [██░░░░░░░░] 25%
 
 ## Performance Metrics
 
@@ -44,12 +44,12 @@ Progress: [░░░░░░░░░░] 0%
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| - | - | - | - |
+| 01-working-tool | 1 | 2min | 2min |
 
 **Recent Trend:**
 
-- Last 5 plans: —
-- Trend: —
+- Last 5 plans: 2min (01-01)
+- Trend: On track
 
 *Updated after each plan completion*
 
@@ -63,6 +63,9 @@ Recent decisions affecting current work:
 - Storage: Use `{ nextId, todos[] }` schema from day one — never bare array
 - Storage: Atomic write via `.tmp` + rename to prevent corruption
 - IDs: Monotonic `nextId` counter, never reuse after deletion
+- CLI: `process.cwd()` for todos.json path — per-project, not global install dir
+- CLI: `strict: false` in parseArgs to prevent throw on unrecognized positionals
+- Output: Plural "items" always per D-03 literal wording (`— 1 items`)
 
 ### Pending Todos
 
@@ -80,6 +83,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-06-13T08:41:08.794Z
-Stopped at: Phase 1 context gathered
-Resume file: .planning/phases/01-working-tool/01-CONTEXT.md
+Last session: 2026-06-13T11:36:35Z
+Stopped at: Completed 01-01-PLAN.md
+Resume file: .planning/phases/01-working-tool/01-02-PLAN.md

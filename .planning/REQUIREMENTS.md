@@ -7,15 +7,15 @@
 
 ### Commands
 
-- [ ] **CMD-01**: User can add a new to-do item with text (`todo add "buy milk"`) and receives the assigned ID as confirmation
-- [ ] **CMD-02**: User can list all items showing ✓ done and ○ open status with a count summary footer
+- [x] **CMD-01**: User can add a new to-do item with text (`todo add "buy milk"`) and receives the assigned ID as confirmation
+- [x] **CMD-02**: User can list all items showing ✓ done and ○ open status with a count summary footer
 - [ ] **CMD-03**: User can mark an item as complete by its stable ID (`todo done 1`) — idempotent (no error if already done)
 - [ ] **CMD-04**: User can permanently remove an item by its stable ID (`todo remove 1`)
 
 ### Storage
 
-- [ ] **STOR-01**: Items persist across sessions via `todos.json` in the current working directory
-- [ ] **STOR-02**: Items get stable IDs assigned at creation that are never reassigned after deletion
+- [x] **STOR-01**: Items persist across sessions via `todos.json` in the current working directory
+- [x] **STOR-02**: Items get stable IDs assigned at creation that are never reassigned after deletion
 
 ### UX
 
@@ -51,12 +51,12 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| CMD-01 | Phase 1 | Pending |
-| CMD-02 | Phase 1 | Pending |
+| CMD-01 | Phase 1 | Complete (Plan 01-01) |
+| CMD-02 | Phase 1 | Complete (Plan 01-01) |
 | CMD-03 | Phase 1 | Pending |
 | CMD-04 | Phase 1 | Pending |
-| STOR-01 | Phase 1 | Pending |
-| STOR-02 | Phase 1 | Pending |
+| STOR-01 | Phase 1 | Complete (Plan 01-01) |
+| STOR-02 | Phase 1 | Complete (Plan 01-01) |
 | UX-01 | Phase 2 | Pending |
 | UX-02 | Phase 2 | Pending |
 | UX-03 | Phase 2 | Pending |

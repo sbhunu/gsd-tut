@@ -35,7 +35,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 **Plans:** 2 plansPlans:
 **Wave 1**
 
-- [ ] 01-01-PLAN.md — Walking skeleton: scaffold + add/list slice with atomic JSON persistence
+- [x] 01-01-PLAN.md — Walking skeleton: scaffold + add/list slice with atomic JSON persistence
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
@@ -63,5 +63,5 @@ Phases execute in numeric order: 1 → 2
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Working Tool | 0/2 | Not started | - |
+| 1. Working Tool | 1/2 | In progress | - |
 | 2. Polished CLI | 0/TBD | Not started | - |
