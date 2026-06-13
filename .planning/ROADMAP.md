@@ -28,7 +28,10 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. User can run `todo done 1` and the item shows as done on the next `todo list`
   4. User can run `todo remove 1` and the item is gone permanently on the next `todo list`
   5. Items are still present after closing and reopening the terminal (persisted to `todos.json`)
-**Plans:** TBD
+**Plans:** 2 plans
+Plans:
+- [ ] 01-01-PLAN.md — Walking skeleton: scaffold + add/list slice with atomic JSON persistence
+- [ ] 01-02-PLAN.md — done + remove slices completing all four core commands
 
 ### Phase 2: Polished CLI
 **Goal:** Users get clear feedback for every action, useful help on demand, and friendly handling of bad input or an empty list
@@ -49,5 +52,5 @@ Phases execute in numeric order: 1 → 2
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Working Tool | 0/TBD | Not started | - |
+| 1. Working Tool | 0/2 | Not started | - |
 | 2. Polished CLI | 0/TBD | Not started | - |
