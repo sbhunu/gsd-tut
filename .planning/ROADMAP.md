@@ -13,7 +13,7 @@ Two phases deliver the complete tool. Phase 1 produces a fully functional CLI wh
 
 Decimal phases appear between their surrounding integers in numeric order.
 
-- [ ] **Phase 1: Working Tool** - Storage layer plus all four commands (add, list, done, remove) — a fully functional todo CLI
+- [x] **Phase 1: Working Tool** - Storage layer plus all four commands (add, list, done, remove) — a fully functional todo CLI (completed 2026-06-13)
 - [ ] **Phase 2: Polished CLI** - Help output, error handling, empty-state messages, and confirmation feedback
 
 ## Phase Details
@@ -32,14 +32,14 @@ Decimal phases appear between their surrounding integers in numeric order.
   4. User can run `todo remove 1` and the item is gone permanently on the next `todo list`
   5. Items are still present after closing and reopening the terminal (persisted to `todos.json`)
 
-**Plans:** 2 plansPlans:
+**Plans:** 2/2 plans complete
 **Wave 1**
 
 - [x] 01-01-PLAN.md — Walking skeleton: scaffold + add/list slice with atomic JSON persistence
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
-- [ ] 01-02-PLAN.md — done + remove slices completing all four core commands
+- [x] 01-02-PLAN.md — done + remove slices completing all four core commands
 
 ### Phase 2: Polished CLI
 
@@ -63,5 +63,5 @@ Phases execute in numeric order: 1 → 2
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Working Tool | 1/2 | In progress | - |
+| 1. Working Tool | 2/2 | Complete   | 2026-06-13 |
 | 2. Polished CLI | 0/TBD | Not started | - |
